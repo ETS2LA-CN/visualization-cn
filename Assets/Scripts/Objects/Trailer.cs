@@ -11,7 +11,7 @@ public class Trailer : MonoBehaviour
 
     void Start()
     {
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     void Update()

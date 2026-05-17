@@ -23,7 +23,7 @@ public class TrafficLightOverlay : MonoBehaviour
         backend = GameObject.Find("Websocket Data").GetComponent<BackendSocket>();
         traffic_light_builder = GameObject.Find("TrafficLights").GetComponent<TrafficLightBuilder>();
         main_cam = Camera.main;
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     Color state_text_to_color(string text)

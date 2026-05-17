@@ -16,7 +16,7 @@ public class ModelBuilder : MonoBehaviour
     void Start()
     {
         backend = GameObject.Find("Map Data").GetComponent<BackendWebrequests>();
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
         GameObject cube_object = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cube = cube_object.GetComponent<MeshFilter>().sharedMesh;
         cube_object.SetActive(false);

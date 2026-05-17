@@ -11,7 +11,7 @@ public class PrefabHandler : MonoBehaviour
 
     void Start()
     {
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
 
         uid = gameObject.name.Replace("Prefab ", "");
         lanes = new GameObject[transform.childCount];

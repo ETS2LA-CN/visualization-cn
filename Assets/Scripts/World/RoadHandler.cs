@@ -15,7 +15,7 @@ public class RoadHandler : MonoBehaviour
     void Start()
     {
 
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
 
         uid = gameObject.name.Replace("Road ", "");
         lanes = new GameObject[transform.childCount];

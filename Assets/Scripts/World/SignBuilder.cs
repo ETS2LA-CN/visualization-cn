@@ -35,7 +35,7 @@ public class SignBuilder : MonoBehaviour
     void Start()
     {
         backend = GameObject.Find("Map Data").GetComponent<BackendWebrequests>();
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     void SetCulling(GameObject gameObject)
@@ -62,6 +62,9 @@ public class SignBuilder : MonoBehaviour
 
     GameObject CreateSignObject(Sign sign)
     {
+        // Cache ToLower() result to avoid repeated string operations
+        string descLower = sign.description.name.ToLower();
+
         if (sign.action == "lamp" && lampPrefab != null)
         {
             GameObject lamp_object = InstantiatePrefab(lampPrefab, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), Vector3.one, "Sign " + sign.uid);
@@ -99,55 +102,55 @@ public class SignBuilder : MonoBehaviour
             return stop_sign_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("no limits") && noLimitsPrefab != null)
+        if (sign.action == "general" && descLower.Contains("no limits") && noLimitsPrefab != null)
         {
             GameObject no_limits_object = InstantiatePrefab(noLimitsPrefab, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return no_limits_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("no entry") && noEntryPrefab != null)
+        if (sign.action == "general" && descLower.Contains("no entry") && noEntryPrefab != null)
         {
             GameObject no_entry_object = InstantiatePrefab(noEntryPrefab, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return no_entry_object;
         }
 
-        if (sign.action == "general" && (sign.description.name.ToLower().Contains("go left here") || sign.description.name.ToLower().Contains("pass left")) && goLeftHere != null)
+        if (sign.action == "general" && (descLower.Contains("go left here") || descLower.Contains("pass left")) && goLeftHere != null)
         {
             GameObject go_left_object = InstantiatePrefab(goLeftHere, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return go_left_object;
         }
 
-        if (sign.action == "general" && (sign.description.name.ToLower().Contains("go right here") || sign.description.name.ToLower().Contains("pass right")) && goRightHere != null)
+        if (sign.action == "general" && (descLower.Contains("go right here") || descLower.Contains("pass right")) && goRightHere != null)
         {
             GameObject go_right_object = InstantiatePrefab(goRightHere, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return go_right_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("go ahead") && goAhead != null)
+        if (sign.action == "general" && descLower.Contains("go ahead") && goAhead != null)
         {
             GameObject go_ahead_object = InstantiatePrefab(goAhead, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return go_ahead_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("pass both") && passBoth != null)
+        if (sign.action == "general" && descLower.Contains("pass both") && passBoth != null)
         {
             GameObject pass_both_object = InstantiatePrefab(passBoth, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return pass_both_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("go left") && goLeft != null)
+        if (sign.action == "general" && descLower.Contains("go left") && goLeft != null)
         {
             GameObject go_left_object = InstantiatePrefab(goLeft, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return go_left_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("go right") && goRight != null)
+        if (sign.action == "general" && descLower.Contains("go right") && goRight != null)
         {
             GameObject go_right_object = InstantiatePrefab(goRight, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return go_right_object;
         }
 
-        if (sign.action == "general" && sign.description.name.ToLower().Contains("main road") && mainRoadPrefab != null)
+        if (sign.action == "general" && descLower.Contains("main road") && mainRoadPrefab != null)
         {
             GameObject main_road_object = InstantiatePrefab(mainRoadPrefab, new Vector3(sign.z, sign.y, sign.x), Quaternion.Euler(0, Mathf.Rad2Deg * (float)(sign.rotation), 0), new Vector3(0.65f, 0.65f, 0.65f), "Sign " + sign.uid);
             return main_road_object;

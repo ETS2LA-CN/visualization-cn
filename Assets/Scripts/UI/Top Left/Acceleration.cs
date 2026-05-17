@@ -11,7 +11,7 @@ public class Acceleration : MonoBehaviour
     {
         acceleration = GetComponent<Slider>();
         backend = GameObject.Find("Websocket Data").GetComponent<BackendSocket>();
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     // Update is called once per frame

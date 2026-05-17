@@ -35,6 +35,11 @@ public class BackendWebrequests : MonitoredBehaviour
     private string last_update_time = "";
     private string current_update_time = "";
 
+    // Cached reflection data for lane type extraction
+    private static System.Reflection.FieldInfo lanesLeftField;
+    private static System.Reflection.FieldInfo lanesRightField;
+    private static bool fieldsCached = false;
+
     public string ip_address = "localhost";
 
     IEnumerator CheckForUpdate()
@@ -77,11 +82,34 @@ public class BackendWebrequests : MonitoredBehaviour
                         Debug.Log("Map data updated!");
 
                         List<string> lane_types = new List<string>();
+
+                        // Cache field info on first use
+                        if (!fieldsCached && map.roads.Length > 0)
+                        {
+                            var roadLookType = map.roads[0].road_look.GetType();
+                            lanesLeftField = roadLookType.GetField("lanes_left");
+                            lanesRightField = roadLookType.GetField("lanes_right");
+                            fieldsCached = true;
+                        }
+
                         foreach (Road road in map.roads)
                         {
-                            foreach (string type in new string[] { "lanes_left", "lanes_right" })
+                            string[] lanes_left = lanesLeftField?.GetValue(road.road_look) as string[];
+                            string[] lanes_right = lanesRightField?.GetValue(road.road_look) as string[];
+
+                            if (lanes_left != null)
                             {
-                                foreach (string lane in road.road_look.GetType().GetField(type).GetValue(road.road_look) as string[])
+                                foreach (string lane in lanes_left)
+                                {
+                                    if (!lane_types.Contains(lane))
+                                    {
+                                        lane_types.Add(lane);
+                                    }
+                                }
+                            }
+                            if (lanes_right != null)
+                            {
+                                foreach (string lane in lanes_right)
                                 {
                                     if (!lane_types.Contains(lane))
                                     {

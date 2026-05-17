@@ -24,50 +24,73 @@ public class TrafficLightBuilder : MonoBehaviour
         {
             return;
         }
-        if (backend.world.traffic_lights.Length > 0)
-        {
-            string[] traffic_light_names = new string[backend.world.traffic_lights.Length];
-            for(int i = 0; i < backend.world.traffic_lights.Length; i++)
-            {
-                traffic_light_names[i] = "Traffic Light " + backend.world.traffic_lights[i].uid;
 
-                TrafficLight traffic_light = backend.world.traffic_lights[i];
-                if(traffic_lights.Exists(traffic_light_object => traffic_light_object.name == "Traffic Light " + traffic_light.uid))
+        // Build HashSet of current traffic light UIDs for O(1) lookup
+        HashSet<string> currentLightUIDs = new HashSet<string>();
+        Dictionary<string, TrafficLight> lightByUID = new Dictionary<string, TrafficLight>();
+        for (int i = 0; i < backend.world.traffic_lights.Length; i++)
+        {
+            string uid = backend.world.traffic_lights[i].uid;
+            currentLightUIDs.Add(uid);
+            lightByUID[uid] = backend.world.traffic_lights[i];
+        }
+
+        // Build dictionary of existing traffic light objects for O(1) lookup
+        Dictionary<string, GameObject> existingLights = new Dictionary<string, GameObject>();
+        foreach (GameObject lightObj in traffic_lights)
+        {
+            // Extract UID from name "Traffic Light " + uid
+            if (lightObj.name.StartsWith("Traffic Light "))
+            {
+                string uid = lightObj.name.Substring("Traffic Light ".Length);
+                existingLights[uid] = lightObj;
+            }
+        }
+
+        // Process current traffic lights
+        foreach (var kvp in lightByUID)
+        {
+            string uid = kvp.Key;
+            TrafficLight traffic_light = kvp.Value;
+
+            if (existingLights.TryGetValue(uid, out GameObject light))
+            {
+                // Update existing light
+                string state = traffic_light.state_text;
+                switch (state)
                 {
-                    GameObject light = traffic_lights.Find(traffic_light_object => traffic_light_object.name == "Traffic Light " + traffic_light.uid);
-                    string state = traffic_light.state_text;
-                    switch (state)
-                    {
-                        case "Red":
-                            light.transform.GetChild(0).gameObject.SetActive(true);
-                            light.transform.GetChild(1).gameObject.SetActive(false);
-                            light.transform.GetChild(2).gameObject.SetActive(false);
-                            break;
-                        case "Yellow":
-                            light.transform.GetChild(0).gameObject.SetActive(false);
-                            light.transform.GetChild(1).gameObject.SetActive(true);
-                            light.transform.GetChild(2).gameObject.SetActive(false);
-                            break;
-                        case "Green":
-                            light.transform.GetChild(0).gameObject.SetActive(false);
-                            light.transform.GetChild(1).gameObject.SetActive(false);
-                            light.transform.GetChild(2).gameObject.SetActive(true);
-                            break;
-                        default:
-                            light.transform.GetChild(0).gameObject.SetActive(false);
-                            light.transform.GetChild(1).gameObject.SetActive(false);
-                            light.transform.GetChild(2).gameObject.SetActive(false);
-                            break;
-                    }
-                    continue;
+                    case "Red":
+                        light.transform.GetChild(0).gameObject.SetActive(true);
+                        light.transform.GetChild(1).gameObject.SetActive(false);
+                        light.transform.GetChild(2).gameObject.SetActive(false);
+                        break;
+                    case "Yellow":
+                        light.transform.GetChild(0).gameObject.SetActive(false);
+                        light.transform.GetChild(1).gameObject.SetActive(true);
+                        light.transform.GetChild(2).gameObject.SetActive(false);
+                        break;
+                    case "Green":
+                        light.transform.GetChild(0).gameObject.SetActive(false);
+                        light.transform.GetChild(1).gameObject.SetActive(false);
+                        light.transform.GetChild(2).gameObject.SetActive(true);
+                        break;
+                    default:
+                        light.transform.GetChild(0).gameObject.SetActive(false);
+                        light.transform.GetChild(1).gameObject.SetActive(false);
+                        light.transform.GetChild(2).gameObject.SetActive(false);
+                        break;
                 }
+            }
+            else
+            {
+                // Create new traffic light
                 Vector3 position = new Vector3(
                     traffic_light.position.z + 512 * traffic_light.cy,
-                    traffic_light.position.y, 
+                    traffic_light.position.y,
                     traffic_light.position.x + 512 * traffic_light.cx
                 );
                 GameObject traffic_light_object = Instantiate(traffic_light_prefab, position, Quaternion.Euler(traffic_light.rotation.pitch, -traffic_light.rotation.yaw - 90, traffic_light.rotation.roll));
-                traffic_light_object.name = "Traffic Light " + traffic_light.uid;
+                traffic_light_object.name = "Traffic Light " + uid;
 
                 traffic_light_object.AddComponent<StaticObject>();
                 traffic_light_object.GetComponent<StaticObject>().position = position;
@@ -76,25 +99,21 @@ public class TrafficLightBuilder : MonoBehaviour
 
                 traffic_lights.Add(traffic_light_object);
             }
+        }
 
-            GameObject[] to_remove = new GameObject[traffic_lights.Count];
-            foreach(GameObject traffic_light_object in traffic_lights)
+        // Remove lights that no longer exist
+        for (int i = traffic_lights.Count - 1; i >= 0; i--)
+        {
+            GameObject lightObj = traffic_lights[i];
+            if (lightObj.name.StartsWith("Traffic Light "))
             {
-                if(!System.Array.Exists(traffic_light_names, traffic_light_name => traffic_light_name == traffic_light_object.name))
+                string uid = lightObj.name.Substring("Traffic Light ".Length);
+                if (!currentLightUIDs.Contains(uid))
                 {
-                    to_remove[System.Array.IndexOf(traffic_lights.ToArray(), traffic_light_object)] = traffic_light_object;
+                    traffic_lights.RemoveAt(i);
+                    Destroy(lightObj);
                 }
             }
-
-            foreach(GameObject traffic_light_object in to_remove)
-            {
-                if(traffic_light_object != null)
-                {
-                    traffic_lights.Remove(traffic_light_object);
-                    Destroy(traffic_light_object);
-                }
-            }
-
         }
     }
 }

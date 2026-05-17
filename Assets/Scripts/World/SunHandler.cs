@@ -8,7 +8,7 @@ public class SunHandler : MonoBehaviour
     void Start()
     {
         backend = GameObject.Find("Websocket Data").GetComponent<BackendSocket>();
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     float GetLightState(int time)

@@ -18,11 +18,45 @@ public class Vehicle : MonoBehaviour
 
     Theme theme;
 
+    // Cached trailer components for performance
+    private Trailer[] cachedTrailers;
+    private VehicleLights[] cachedTrailerLights;
+
+    // Ground clearance offset - adjust this to set how high vehicles sit above the road
+    // Positive values = higher (more clearance), negative values = lower (closer to road)
+    private const float GROUND_CLEARANCE = -0.05f;
+
+    // Hitch offset multiplier - percentage of trailer length to use as hitch distance
+    // e.g., 0.5 = 50% of trailer length, adjust to control gap between truck and trailer
+    private const float HITCH_OFFSET_MULTIPLIER = 0.5f;
+
+    // Trailer ground clearance offset - adjust this to set how high trailers sit above the road
+    // Positive values = higher (more clearance), negative values = lower (closer to road)
+    private const float TRAILER_GROUND_CLEARANCE = -0.3f;
+
     void Start()
     {
         backend = GameObject.Find("Websocket Data").GetComponent<BackendSocket>();
         trafficBuilder = GameObject.Find("Traffic").GetComponent<TrafficBuilder>();
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
+
+        // Cache trailer components
+        if (trailers != null)
+        {
+            cachedTrailers = new Trailer[trailers.Length];
+            cachedTrailerLights = new VehicleLights[trailers.Length];
+            for (int i = 0; i < trailers.Length; i++)
+            {
+                if (trailers[i] != null)
+                {
+                    cachedTrailers[i] = trailers[i].GetComponent<Trailer>();
+                    // Also cache the two child lights
+                    Transform child0 = trailers[i].transform.GetChild(0);
+                    Transform child1 = trailers[i].transform.GetChild(1);
+                    cachedTrailerLights[i] = child1 != null ? child1.GetComponent<VehicleLights>() : null;
+                }
+            }
+        }
     }
 
     void EnableChild(int index)
@@ -76,19 +110,12 @@ public class Vehicle : MonoBehaviour
 
         float brightness = GetLightState(backend.truck.state.time);
 
-        int[] uids = new int[backend.world.traffic.Length];
-        for (int i = 0; i < backend.world.traffic.Length; i++)
-        {
-            uids[i] = backend.world.traffic[i].id;
-        }
-
-        if (!System.Array.Exists(uids, element => element == uid))
+        if (!backend.world.trafficLookup.TryGetValue(uid, out VehicleClass self))
         {
             trafficBuilder.RemoveVehicle(uid);
             return;
         }
 
-        VehicleClass self = backend.world.traffic[System.Array.FindIndex(uids, element => element == uid)];
         int trailer_count = self.trailer_count;
 
         if(trailer_count != 0 && self.size.height > 2)
@@ -108,7 +135,12 @@ public class Vehicle : MonoBehaviour
             type = "car";
         }
 
-        Vector3 target_position = new Vector3(self.position.z - backend.truck.transform.sector_y, self.position.y + self.size.height / 2, self.position.x - backend.truck.transform.sector_x);
+        // Calculate vehicle position - API already provides road surface Y, just add clearance offset
+        Vector3 target_position = new Vector3(
+            self.position.z - backend.truck.transform.sector_y,
+            self.position.y + GROUND_CLEARANCE,
+            self.position.x - backend.truck.transform.sector_x
+        );
         Vector3 truck_position = new Vector3(backend.truck.transform.z - backend.truck.transform.sector_y, backend.truck.transform.y, backend.truck.transform.x - backend.truck.transform.sector_x);
         if(Vector3.Distance(transform.position, target_position) > 5f)
         {
@@ -132,27 +164,68 @@ public class Vehicle : MonoBehaviour
             }
 
             trailers[i].SetActive(true);
-            trailers[i].GetComponent<Trailer>().uid = uid;
-            trailers[i].GetComponent<Trailer>().backend = backend;
+
+            // Use cached trailer components
+            if (cachedTrailers != null && i < cachedTrailers.Length && cachedTrailers[i] != null)
+            {
+                cachedTrailers[i].uid = uid;
+                cachedTrailers[i].backend = backend;
+            }
+
+            bool isBraking = self.acceleration < -1 || self.speed < 0.1;
 
             if(type == "car")
             {
                 trailers[i].transform.GetChild(0).gameObject.SetActive(false); // user_trailer
 
                 trailers[i].transform.GetChild(1).gameObject.SetActive(true);  // traffic_caravan
-                trailers[i].transform.GetChild(1).GetComponent<VehicleLights>().isBraking = self.acceleration < -1 || self.speed < 0.1;
-                trailers[i].transform.GetChild(1).GetComponent<VehicleLights>().lightIntensity = brightness;
+                if (cachedTrailerLights != null && i < cachedTrailerLights.Length && cachedTrailerLights[i] != null)
+                {
+                    cachedTrailerLights[i].isBraking = isBraking;
+                    cachedTrailerLights[i].lightIntensity = brightness;
+                }
             }
             else
             {
                 trailers[i].transform.GetChild(0).gameObject.SetActive(true); // user_trailer
-                trailers[i].transform.GetChild(0).GetComponent<VehicleLights>().isBraking = self.acceleration < -1 || self.speed < 0.1;
-                trailers[i].transform.GetChild(0).GetComponent<VehicleLights>().lightIntensity = brightness;
+                Transform child0 = trailers[i].transform.GetChild(0);
+                VehicleLights vl0 = child0.GetComponent<VehicleLights>();
+                if (vl0 != null)
+                {
+                    vl0.isBraking = isBraking;
+                    vl0.lightIntensity = brightness;
+                }
 
                 trailers[i].transform.GetChild(1).gameObject.SetActive(false);  // traffic_caravan
             }
 
-            Vector3 target_trailer_position = new Vector3(self.trailers[i].position.z - backend.truck.transform.sector_y, self.trailers[i].position.y + self.trailers[i].size.height / 2, self.trailers[i].position.x - backend.truck.transform.sector_x);
+            // 计算拖车位置 - 使用与玩家卡车相同的方法
+            // 玩家卡车使用 trailer.transform.forward
+            float hitchDistance = 0f;
+            if (type == "truck")
+            {
+                // 使用拖车长度的百分比来计算 hitch 距离（解决不同拖车长度问题）
+                hitchDistance = self.trailers[i].size.length * HITCH_OFFSET_MULTIPLIER;
+            }
+            else
+            {
+                // traffic_caravan 没有 trailer_hitch，使用 API 位置差计算距离（缩短50%）
+                float xDiff = self.trailers[i].position.x - self.position.x;
+                float zDiff = self.trailers[i].position.z - self.position.z;
+                hitchDistance = Mathf.Sqrt(xDiff * xDiff + zDiff * zDiff) * 0.5f;
+            }
+
+            // 使用拖车自身的 forward 方向，与玩家卡车一致
+            Vector3 trailer_offset = trailers[i].transform.forward * hitchDistance;
+
+            // 拖车位置 = API 位置 + 偏移
+            // Y 坐标使用交通卡车的 Y（self.position.y），拖车和卡车在同一道路上
+            Vector3 target_trailer_position = new Vector3(
+                self.trailers[i].position.z - backend.truck.transform.sector_y,
+                self.position.y + GROUND_CLEARANCE + 0.03f,
+                self.trailers[i].position.x - backend.truck.transform.sector_x
+            ) + trailer_offset;
+
             if (Vector3.Distance(trailers[i].transform.position, target_trailer_position) > 5f)
             {
                 trailers[i].transform.position = target_trailer_position;
@@ -185,7 +258,7 @@ public class Vehicle : MonoBehaviour
         {
             case "car":
                 EnableChild(0);
-                if(backend.world.highlights != null && backend.world.highlights.vehicles.Contains(uid) && distance < 100)
+                if(backend.world.highlights != null && backend.world.highlights.vehiclesLookup.Contains(uid) && distance < 100)
                     if (backend.world.highlights.aeb)
                         ColorChild(0, theme.aebColor);
                     else
@@ -196,7 +269,7 @@ public class Vehicle : MonoBehaviour
                 break;
             case "van":
                 EnableChild(1);
-                if(backend.world.highlights != null && backend.world.highlights.vehicles.Contains(uid) && distance < 100)
+                if(backend.world.highlights != null && backend.world.highlights.vehiclesLookup.Contains(uid) && distance < 100)
                     if (backend.world.highlights.aeb)
                         ColorChild(1, theme.aebColor);
                     else
@@ -207,7 +280,7 @@ public class Vehicle : MonoBehaviour
                 break;
             case "bus":
                 EnableChild(2);
-                if(backend.world.highlights != null && backend.world.highlights.vehicles.Contains(uid) && distance < 100)
+                if(backend.world.highlights != null && backend.world.highlights.vehiclesLookup.Contains(uid) && distance < 100)
                     if (backend.world.highlights.aeb)
                         ColorChild(2, theme.aebColor);
                     else
@@ -218,7 +291,7 @@ public class Vehicle : MonoBehaviour
                 break;
             case "truck":
                 EnableChild(3);
-                if(backend.world.highlights != null && backend.world.highlights.vehicles.Contains(uid) && distance < 100)
+                if(backend.world.highlights != null && backend.world.highlights.vehiclesLookup.Contains(uid) && distance < 100)
                     if (backend.world.highlights.aeb)
                         ColorChild(3, theme.aebColor);
                     else
@@ -229,7 +302,7 @@ public class Vehicle : MonoBehaviour
                 break;
             case "trailer":
                 EnableChild(4);
-                if(backend.world.highlights != null && backend.world.highlights.vehicles.Contains(uid) && distance < 100)
+                if(backend.world.highlights != null && backend.world.highlights.vehiclesLookup.Contains(uid) && distance < 100)
                     if (backend.world.highlights.aeb)
                         ColorChild(4, theme.aebColor);
                     else

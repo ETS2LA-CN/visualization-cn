@@ -252,20 +252,30 @@ public class Delaunay
                 triangles.Remove(triangle);
             }
             
-            // Find unique edges
+            // Find unique edges using HashSet for O(n) instead of O(n²)
             List<Edge2D> uniqueEdges = new List<Edge2D>();
-            
+            HashSet<Edge2D> seenEdges = new HashSet<Edge2D>();
+            HashSet<Edge2D> duplicateEdges = new HashSet<Edge2D>();
+
             foreach (Edge2D edge in edges)
             {
-                int count = 0;
-                foreach (Edge2D otherEdge in edges)
+                if (duplicateEdges.Contains(edge))
+                    continue;
+
+                if (seenEdges.Contains(edge))
                 {
-                    if (edge.Equals(otherEdge))
-                        count++;
+                    duplicateEdges.Add(edge);
+                    seenEdges.Remove(edge);
                 }
-                
-                if (count == 1)
-                    uniqueEdges.Add(edge);
+                else
+                {
+                    seenEdges.Add(edge);
+                }
+            }
+
+            foreach (Edge2D edge in seenEdges)
+            {
+                uniqueEdges.Add(edge);
             }
             
             // Create new triangles from unique edges and point
@@ -403,6 +413,19 @@ public class Edge2D
     
     public override int GetHashCode()
     {
-        return v0.GetHashCode() ^ v1.GetHashCode();
+        const float epsilon = 0.1f;
+        // Quantize coordinates to epsilon grid for consistency with Equals
+        int x0 = Mathf.FloorToInt(v0.x / epsilon);
+        int y0 = Mathf.FloorToInt(v0.y / epsilon);
+        int x1 = Mathf.FloorToInt(v1.x / epsilon);
+        int y1 = Mathf.FloorToInt(v1.y / epsilon);
+
+        // Ensure canonical order (smaller first) since edges are undirected
+        if (x0 > x1 || (x0 == x1 && y0 > y1))
+        {
+            (x0, y0, x1, y1) = (x1, y1, x0, y0);
+        }
+
+        return (x0, y0, x1, y1).GetHashCode();
     }
 }

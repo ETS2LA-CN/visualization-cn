@@ -158,7 +158,7 @@ public class RoadBuilder : MonoBehaviour
 
     void Start()
     {
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     void Update()
@@ -168,10 +168,14 @@ public class RoadBuilder : MonoBehaviour
             return;
         }
 
-        base_material.color = theme.asphalt;
-        solid_marking_material.color = theme.markings;
-        dashed_marking_material.color = theme.markings;
-        railing_material.color = theme.railings;
+        // Only update material colors when theme changes
+        if (theme != null)
+        {
+            base_material.color = theme.asphalt;
+            solid_marking_material.color = theme.markings;
+            dashed_marking_material.color = theme.markings;
+            railing_material.color = theme.railings;
+        }
 
         if (backend.roads_count > 0)
         {

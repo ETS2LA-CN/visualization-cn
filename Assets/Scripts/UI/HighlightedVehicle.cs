@@ -20,7 +20,7 @@ public class HighlightedVehicle : MonoBehaviour
     {
         backend = GameObject.Find("Websocket Data").GetComponent<BackendSocket>();
         main_cam = Camera.main;
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     // Update is called once per frame

@@ -16,7 +16,7 @@ public class TargetSpeed : MonoBehaviour
         targetspeed = GetComponent<TMP_Text>();
         set = transform.GetChild(0).GetComponent<TMP_Text>();
         backend = GameObject.Find("Websocket Data").GetComponent<BackendSocket>();
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
     }
 
     // Update is called once per frame

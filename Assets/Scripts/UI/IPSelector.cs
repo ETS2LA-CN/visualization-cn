@@ -34,7 +34,7 @@ public class IPSelector : MonoBehaviour
             HTTPSNotice.gameObject.SetActive(true);
         }
 
-        theme = FindFirstObjectByType<ThemeHandler>().currentTheme;
+        theme = ThemeHandler.Instance.currentTheme;
 
         // Set colors
         Debug.Log(theme);

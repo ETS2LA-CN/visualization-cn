@@ -1,8 +1,8 @@
-using UnityEngine;
-using MikeSchweitzer.WebSocket;
 using Baracuda.Monitoring;
-using System.Collections.Generic;
 using DG.Tweening;
+using MikeSchweitzer.WebSocket;
+using System.Collections.Generic;
+using UnityEngine;
 
 [System.Serializable]
 public class RouteInformation
@@ -48,18 +48,21 @@ public class BackendSocket : MonitoredBehaviour
     #region Backend Setup
     public int[] subscribed_channels = new int[] { 1, 2, 3, 4, 5, 6, 7, 8 };
 
-    class SubscribeChannel {
+    class SubscribeChannel
+    {
         public int channel;
         public string method;
     }
 
     [System.Serializable]
-    public class BaseResult {
+    public class BaseResult
+    {
         public string type;
         public object data;
     }
     [System.Serializable]
-    public class BaseResponse {
+    public class BaseResponse
+    {
         public int channel;
         public BaseResult result;
     }
@@ -67,7 +70,8 @@ public class BackendSocket : MonitoredBehaviour
 
     # region Channel 1 - Position
     [System.Serializable]
-    public class Transform {
+    public class Transform
+    {
         public float x;
         public float y;
         public float z;
@@ -184,7 +188,8 @@ public class BackendSocket : MonitoredBehaviour
     #endregion
 
     # region Truck
-    public class Truck {
+    public class Truck
+    {
         public Transform transform;
         public Vector3[] steering = new Vector3[0];
         public TruckState state;
@@ -198,11 +203,13 @@ public class BackendSocket : MonitoredBehaviour
     {
         public bool aeb;
         public int[] vehicles = new int[0];
+        public HashSet<int> vehiclesLookup = new HashSet<int>();
     }
 
     public class World
     {
         public VehicleClass[] traffic = new VehicleClass[0];
+        public Dictionary<int, VehicleClass> trafficLookup = new Dictionary<int, VehicleClass>();
         public TrafficLight[] traffic_lights = new TrafficLight[0];
         public Gate[] gates = new Gate[0];
         public Highlights highlights = new Highlights();
@@ -245,7 +252,8 @@ public class BackendSocket : MonitoredBehaviour
         this.StopMonitoring();
     }
 
-    private void OnConnect(WebSocketConnection connection) {
+    private void OnConnect(WebSocketConnection connection)
+    {
         Debug.Log("Successfully connected to " + url);
         Debug.Log("Connecting to " + subscribed_channels.Length + " channels...");
         for (int i = 0; i < subscribed_channels.Length; i++)
@@ -294,29 +302,32 @@ public class BackendSocket : MonitoredBehaviour
     {
         if (connection.State == WebSocketState.Disconnected && Time.time - last_connection_retry > connection_retry_time)
         {
+            last_connection_retry = Time.time;
+            Connect();
             return;
         }
 
         int count = 0;
-        foreach(var message in connection.IncomingMessages)
+        foreach (var message in connection.IncomingMessages)
         {
             count++;
         }
 
 
-        if(count < subscribed_channels.Length)
+        if (count < subscribed_channels.Length)
         {
             if (Time.time - last_acknowledge > 0.1f)
             {
                 // Didn't receive all message, clear and try again
                 Acknowledge(connection, 0);
-                while (connection.TryRemoveIncomingMessage(out string message)){}
+                while (connection.TryRemoveIncomingMessage(out string message)) { }
             }
-            
+
             return;
         }
 
-        while (connection.TryRemoveIncomingMessage(out string message)){
+        while (connection.TryRemoveIncomingMessage(out string message))
+        {
             BaseResponse response = JsonUtility.FromJson<BaseResponse>(message);
             messages.Add(message);
             switch (response.channel)
@@ -340,7 +351,8 @@ public class BackendSocket : MonitoredBehaviour
                         last_steering = points;
 
                         world.route_information = steering_result.data.information;
-                    } catch {}
+                    }
+                    catch { }
                     break;
 
                 case 3:
@@ -353,6 +365,11 @@ public class BackendSocket : MonitoredBehaviour
                     TrafficResponse traffic_response = JsonUtility.FromJson<TrafficResponse>(message);
                     TrafficResult traffic_result = traffic_response.result;
                     world.traffic = traffic_result.data.vehicles;
+                    world.trafficLookup.Clear();
+                    foreach (var v in traffic_result.data.vehicles)
+                    {
+                        world.trafficLookup[v.id] = v;
+                    }
                     break;
 
                 case 5:
@@ -365,6 +382,14 @@ public class BackendSocket : MonitoredBehaviour
                     HighlightResponse highlight_response = JsonUtility.FromJson<HighlightResponse>(message);
                     HighlightResult highlight_result = highlight_response.result;
                     world.highlights.vehicles = highlight_result.data.vehicles;
+                    world.highlights.vehiclesLookup.Clear();
+                    if (highlight_result.data.vehicles != null)
+                    {
+                        foreach (int v in highlight_result.data.vehicles)
+                        {
+                            world.highlights.vehiclesLookup.Add(v);
+                        }
+                    }
                     world.highlights.aeb = highlight_result.data.aeb;
                     break;
 
@@ -373,7 +398,7 @@ public class BackendSocket : MonitoredBehaviour
                     StatusResult status_result = status_response.result;
                     world.status = status_result.data;
                     break;
-                
+
                 case 8:
                     SemaphoreResponse semaphore_response = JsonUtility.FromJson<SemaphoreResponse>(message);
                     SemaphoreResult semaphore_result = semaphore_response.result;
@@ -382,7 +407,7 @@ public class BackendSocket : MonitoredBehaviour
                     break;
             }
         }
-        
+
         Acknowledge(connection, 0);
 
         if (Time.time - last_profile > profiling_time)
@@ -392,9 +417,9 @@ public class BackendSocket : MonitoredBehaviour
             last_profile = Time.time;
         }
 
-        if(last_steering.Length > truck.steering.Length)
+        if (last_steering.Length > truck.steering.Length)
         {
-            if(Time.time - last_steering_point_added > 0.05f)
+            if (Time.time - last_steering_point_added > 0.05f)
             {
                 last_steering_point_added = Time.time;
                 truck.steering = last_steering[0..(truck.steering.Length + 1)];
